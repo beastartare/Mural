@@ -13,7 +13,21 @@
   </head>
   <body>
     <h1>LUNARIS University</h1>
-    <p>Aplicativo funcionando.</p>
+    <p>Identificação: <input id="identificador"> <button onclick="carrega()">Entrar</button></p>
+
+    <p>Selecione as categorias de interesse:</p>
+    <label><input type="checkbox" name="categoria" value="moradia"> Moradia</label><br>
+    <label><input type="checkbox" name="categoria" value="doacao"> Itens para doação</label><br>
+    <label><input type="checkbox" name="categoria" value="noticias"> Notícias</label><br>
+    <label><input type="checkbox" name="categoria" value="eventos"> Eventos</label><br>
+    <label><input type="checkbox" name="categoria" value="estagios"> Estágios</label><br>
+    <label><input type="checkbox" name="categoria" value="projetos"> Oportunidades em projetos</label><br>
+    <label><input type="checkbox" name="categoria" value="outros"> Outros</label><br>
+
+    <p><button onclick="salva()">Salvar</button></p>
+
+    <h2>Publicações</h2>
+    <div id="publicacoes"></div>
 
     <script src="/script.js"></script>
   </body>
