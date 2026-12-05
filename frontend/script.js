@@ -36,16 +36,14 @@ async function salva() {
 }
 
 async function listaPublicacoes(categorias) {
-  let resposta = await fetch("/publicacoes?categorias=" + categorias.join(","));
-  let publicacoes = await resposta.json();
-  let lista = document.getElementById("publicacoes");
-  lista.innerHTML = "";
+  let listagem = await fetch("/publicacoes?categorias=" + categorias.join(","));
+  listagem = await listagem.json();
 
-  for (let i = 0; i < publicacoes.length; i++) {
-    let item = document.createElement("p");
-    item.textContent = publicacoes[i].categoria + ": " + publicacoes[i].texto;
-    lista.appendChild(item);
+  let tmp = "";
+  for (let a = 0; a < listagem.length; a++) {
+    tmp = tmp + listagem[a].categoria + ": " + listagem[a].texto + "<br>";
   }
+  document.getElementById("publicacoes").innerHTML = tmp;
 }
 
 async function carrega() {
