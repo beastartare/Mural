@@ -106,57 +106,59 @@ app.post("/admin/login", function (req, res) {
 });
 
 app.post("/admin/publicacoes", async function (req, res) {
-  let { categoria, texto } = req.body;
+    let { categoria, texto } = req.body;
 
-  if (req.get("x-admin-password") !== SENHA_ADMIN) {
-    return res.status(401).send("Acesso não autorizado");
-  }
+    if (req.get("x-admin-password") !== SENHA_ADMIN) {
+        return res.status(401).send("Acesso não autorizado");
+    }
 
-  if (!categoriasPublicacao.includes(categoria) || typeof texto !== "string" || !texto.trim()) {
-    return res.status(400).send("Dados inválidos");
-  }
+    if (!categoriasPublicacao.includes(categoria) || typeof texto !== "string" || !texto.trim()) {
+        return res.status(400).send("Dados inválidos");
+    }
 
-  let registro = {};
-  registro.categoria = categoria;
-  registro.texto = texto;
+    let registro = {};
+    registro.categoria = categoria;
+    registro.texto = texto.trim();
+    registro.dataHora = new Date();
 
-  await db.collection("publicacoes").insertOne(registro);
-  res.send("ok");
+    await db.collection("publicacoes").insertOne(registro);
 
-  const alunos = await estudantes
-      .find({ categorias: categoria })
-      .toArray();
+    const alunos = await estudantes
+        .find({ categorias: categoria })
+        .toArray();
 
-  const identificadores = alunos.map(a => a.identificador);
+    const identificadores = alunos.map(a => a.identificador);
 
-  const inscricoes = await pushSubscriptions
-      .find({ identificador: { $in: identificadores } })
-      .toArray();
+    const inscricoes = await pushSubscriptions
+        .find({ identificador: { $in: identificadores } })
+        .toArray();
 
-  const notificacao = JSON.stringify({
-      title: "Lunaris - Nova publicação!",
-      body: `Nova publicação em ${categoria}: ${texto}`,
-      url: "/"
-  });
+    const notificacao = JSON.stringify({
+        title: "Lunaris - Nova publicação!",
+        body: `Nova publicação em ${categoria}: ${texto}`,
+        url: "/"
+    });
 
-  await Promise.allSettled(
-      inscricoes.map(async (item) => {
-          try {
-              await webpush.sendNotification(
-                  item.subscription,
-                  notificacao
-              );
-          } catch (error) {
-              if (error.statusCode === 404 || error.statusCode === 410) {
-                  await pushSubscriptions.deleteOne({
-                      "subscription.endpoint": item.subscription.endpoint
-                  });
-              } else {
-                  console.error("Erro ao enviar push:", error);
-              }
-          }
-      })
-  );
+    await Promise.allSettled(
+        inscricoes.map(async (item) => {
+            try {
+                await webpush.sendNotification(
+                    item.subscription,
+                    notificacao
+                );
+            } catch (error) {
+                if (error.statusCode === 404 || error.statusCode === 410) {
+                    await pushSubscriptions.deleteOne({
+                        "subscription.endpoint": item.subscription.endpoint
+                    });
+                } else {
+                    console.error("Erro ao enviar push:", error);
+                }
+            }
+        })
+    );
+
+    res.send("ok");
 });
 
 async function inicia() {

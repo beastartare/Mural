@@ -1,4 +1,4 @@
-const CACHE_NAME = "lunaris-v7";
+const CACHE_NAME = "lunaris-v8.5";
 
 const FILES_TO_CACHE = [
     "/",
