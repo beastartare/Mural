@@ -33,6 +33,11 @@
 
       <h2>Publicações</h2>
       <div id="publicacoes"></div>
+      <p>
+          <button onclick="ativaNotificacoes()">
+              Ativar notificações
+          </button>
+      </p>
     </section>
 
     <section id="telaLoginAdmin" hidden>
@@ -61,5 +66,18 @@
     </section>
 
     <script src="/script.js"></script>
+
+    <script>
+        if ("serviceWorker" in navigator) {
+            window.addEventListener("load", async () => {
+                try {
+                    await navigator.serviceWorker.register("/service-worker.js");
+                    console.log("Service Worker registrado!");
+                } catch (error) {
+                    console.error("Erro ao registrar:", error);
+                }
+            });
+        }
+    </script>
   </body>
 </html>

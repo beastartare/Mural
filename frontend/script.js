@@ -146,3 +146,62 @@ async function carrega() {
     alert("Não foi possível acessar o servidor. Verifique se o servidor e o MongoDB estão ativos.");
   }
 }
+
+function converteChave(base64String) {
+    const padding = "=".repeat((4 - base64String.length % 4) % 4);
+
+    const base64 = (base64String + padding)
+        .replace(/-/g, "+")
+        .replace(/_/g, "/");
+
+    const rawData = window.atob(base64);
+
+    return Uint8Array.from(rawData, c => c.charCodeAt(0));
+}
+
+async function ativaNotificacoes() {
+    try {
+        if (!("Notification" in window) || !("PushManager" in window)) {
+            alert("Seu navegador não suporta notificações push.");
+            return;
+        }
+
+        const permissao = await Notification.requestPermission();
+
+        if (permissao !== "granted") {
+            alert("Permissão para notificações não concedida.");
+            return;
+        }
+
+        const registro = await navigator.serviceWorker.ready;
+
+        const resposta = await fetch("/push/public-key");
+        const dados = await resposta.json();
+
+        const subscription = await registro.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: converteChave(dados.publicKey)
+        });
+
+        const identificador = document
+            .getElementById("identificador")
+            .value.trim();
+
+        await fetch("/push/subscribe", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                identificador,
+                subscription
+            })
+        });
+
+        alert("Notificações ativadas com sucesso!");
+
+    } catch (error) {
+        console.error(error);
+        alert("Não foi possível ativar as notificações.");
+    }
+}

@@ -15,10 +15,19 @@ const categoriasPublicacao = [
   "estagios", "projetos", "outros"
 ];
 
+const webpush = require("web-push");
+webpush.setVapidDetails(
+    process.env.VAPID_SUBJECT,
+    process.env.VAPID_PUBLIC_KEY,
+    process.env.VAPID_PRIVATE_KEY
+);
+var pushSubscriptions;
+
 async function conecta() {
   var client = new MongoClient(process.env.MONGODB_URI || "mongodb://127.0.0.1:27017");
   await client.connect();
   db = client.db(process.env.MONGODB_DB || "MURAL");
+  pushSubscriptions = db.collection("pushSubscriptions");
   estudantes = await db.collection("estudantes");
   console.log("Conectado no MongoDB");
 }
@@ -30,6 +39,33 @@ app.use(express.static(path.join(__dirname, "../frontend")));
 
 app.get("/api", (req, res) => {
   res.json({ mensagem: "API funcionando!" });
+});
+
+app.get("/push/public-key", (req, res) => {
+    res.json({
+        publicKey: process.env.VAPID_PUBLIC_KEY
+    });
+});
+
+app.post("/push/subscribe", async (req, res) => {
+    const { identificador, subscription } = req.body;
+
+    if (!identificador || !subscription || !subscription.endpoint) {
+        return res.status(400).send("Dados inválidos");
+    }
+
+    await pushSubscriptions.updateOne(
+        { "subscription.endpoint": subscription.endpoint },
+        {
+            $set: {
+                identificador,
+                subscription
+            }
+        },
+        { upsert: true }
+    );
+
+    res.send("Notificações ativadas!");
 });
 
 app.post("/atualiza", async function (req, res) {
@@ -86,6 +122,41 @@ app.post("/admin/publicacoes", async function (req, res) {
 
   await db.collection("publicacoes").insertOne(registro);
   res.send("ok");
+
+  const alunos = await estudantes
+      .find({ categorias: categoria })
+      .toArray();
+
+  const identificadores = alunos.map(a => a.identificador);
+
+  const inscricoes = await pushSubscriptions
+      .find({ identificador: { $in: identificadores } })
+      .toArray();
+
+  const notificacao = JSON.stringify({
+      title: "Lunaris - Nova publicação!",
+      body: `Nova publicação em ${categoria}: ${texto}`,
+      url: "/"
+  });
+
+  await Promise.allSettled(
+      inscricoes.map(async (item) => {
+          try {
+              await webpush.sendNotification(
+                  item.subscription,
+                  notificacao
+              );
+          } catch (error) {
+              if (error.statusCode === 404 || error.statusCode === 410) {
+                  await pushSubscriptions.deleteOne({
+                      "subscription.endpoint": item.subscription.endpoint
+                  });
+              } else {
+                  console.error("Erro ao enviar push:", error);
+              }
+          }
+      })
+  );
 });
 
 async function inicia() {
