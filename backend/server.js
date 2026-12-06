@@ -2,17 +2,23 @@ const express = require("express");
 const cors = require("cors");
 const path = require("path");
 const { MongoClient } = require("mongodb");
+require("dotenv").config({ path: path.join(__dirname, ".env") });
 
 var db;
 var estudantes;
 
 const app = express();
 const PORT = 3000;
+const SENHA_ADMIN = process.env.ADMIN_PASSWORD || "admin123";
+const categoriasPublicacao = [
+  "moradia", "doacao", "noticias", "eventos",
+  "estagios", "projetos", "outros"
+];
 
 async function conecta() {
-  var client = new MongoClient("mongodb://127.0.0.1:27017");
+  var client = new MongoClient(process.env.MONGODB_URI || "mongodb://127.0.0.1:27017");
   await client.connect();
-  db = await client.db("MURAL");
+  db = client.db(process.env.MONGODB_DB || "MURAL");
   estudantes = await db.collection("estudantes");
   console.log("Conectado no MongoDB");
 }
@@ -55,14 +61,22 @@ app.get("/publicacoes", async function (req, res) {
   res.send(a);
 });
 
+app.post("/admin/login", function (req, res) {
+  if (req.body.senha !== SENHA_ADMIN) {
+    return res.status(401).send("Senha incorreta");
+  }
+
+  res.send("ok");
+});
+
 app.post("/admin/publicacoes", async function (req, res) {
   let { categoria, texto } = req.body;
-  let categorias = [
-    "moradia", "doacao", "noticias", "eventos",
-    "estagios", "projetos", "outros"
-  ];
 
-  if (!categorias.includes(categoria) || typeof texto !== "string" || !texto.trim()) {
+  if (req.get("x-admin-password") !== SENHA_ADMIN) {
+    return res.status(401).send("Acesso não autorizado");
+  }
+
+  if (!categoriasPublicacao.includes(categoria) || typeof texto !== "string" || !texto.trim()) {
     return res.status(400).send("Dados inválidos");
   }
 
@@ -74,7 +88,16 @@ app.post("/admin/publicacoes", async function (req, res) {
   res.send("ok");
 });
 
-app.listen(PORT, async () => {
-  console.log(`Servidor rodando em http://localhost:${PORT}`);
-  await conecta();
-});
+async function inicia() {
+  try {
+    await conecta();
+    app.listen(PORT, () => {
+      console.log(`Servidor rodando em http://localhost:${PORT}`);
+    });
+  } catch (erro) {
+    console.error("Não foi possível conectar ao MongoDB. Verifique a MONGODB_URI no arquivo .env.");
+    process.exit(1);
+  }
+}
+
+inicia();

@@ -13,21 +13,52 @@
   </head>
   <body>
     <h1>LUNARIS University</h1>
-    <p>Identificação: <input id="identificador"> <button onclick="carrega()">Entrar</button></p>
+    <section id="telaIdentificacao">
+      <p>Informe sua identificação:</p>
+      <p><input id="identificador"> <button onclick="carrega()">Entrar</button></p>
+      <p><button onclick="abreLoginAdmin()">Entrar como administrador</button></p>
+    </section>
 
-    <p>Selecione as categorias de interesse:</p>
-    <label><input type="checkbox" name="categoria" value="moradia"> Moradia</label><br>
-    <label><input type="checkbox" name="categoria" value="doacao"> Itens para doação</label><br>
-    <label><input type="checkbox" name="categoria" value="noticias"> Notícias</label><br>
-    <label><input type="checkbox" name="categoria" value="eventos"> Eventos</label><br>
-    <label><input type="checkbox" name="categoria" value="estagios"> Estágios</label><br>
-    <label><input type="checkbox" name="categoria" value="projetos"> Oportunidades em projetos</label><br>
-    <label><input type="checkbox" name="categoria" value="outros"> Outros</label><br>
+    <section id="telaMural" hidden>
+      <p>Selecione as categorias de interesse:</p>
+      <label><input type="checkbox" name="categoria" value="moradia"> Moradia</label><br>
+      <label><input type="checkbox" name="categoria" value="doacao"> Itens para doação</label><br>
+      <label><input type="checkbox" name="categoria" value="noticias"> Notícias</label><br>
+      <label><input type="checkbox" name="categoria" value="eventos"> Eventos</label><br>
+      <label><input type="checkbox" name="categoria" value="estagios"> Estágios</label><br>
+      <label><input type="checkbox" name="categoria" value="projetos"> Oportunidades em projetos</label><br>
+      <label><input type="checkbox" name="categoria" value="outros"> Outros</label><br>
 
-    <p><button onclick="salva()">Salvar</button></p>
+      <p><button onclick="salva()">Salvar</button></p>
 
-    <h2>Publicações</h2>
-    <div id="publicacoes"></div>
+      <h2>Publicações</h2>
+      <div id="publicacoes"></div>
+    </section>
+
+    <section id="telaLoginAdmin" hidden>
+      <h2>Administrador</h2>
+      <p>Senha: <input id="senhaAdmin" type="password"></p>
+      <p><button onclick="entraAdmin()">Entrar</button> <button onclick="voltaIdentificacao()">Voltar</button></p>
+    </section>
+
+    <section id="telaAdmin" hidden>
+      <h2>Cadastrar publicação</h2>
+      <p>Categoria:
+        <select id="categoriaPublicacao">
+          <option value="moradia">Moradia</option>
+          <option value="doacao">Itens para doação</option>
+          <option value="noticias">Notícias</option>
+          <option value="eventos">Eventos</option>
+          <option value="estagios">Estágios</option>
+          <option value="projetos">Oportunidades em projetos</option>
+          <option value="outros">Outros</option>
+        </select>
+      </p>
+      <p>Texto da publicação:</p>
+      <p><textarea id="textoPublicacao" rows="5"></textarea></p>
+      <p><button onclick="cadastraPublicacao()">Publicar</button> <button onclick="saiAdmin()">Sair</button></p>
+      <div id="mensagemAdmin"></div>
+    </section>
 
     <script src="/script.js"></script>
   </body>

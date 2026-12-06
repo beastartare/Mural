@@ -9,6 +9,78 @@ if ("serviceWorker" in navigator) {
   });
 }
 
+let senhaAdminAtual = "";
+
+function abreLoginAdmin() {
+  document.getElementById("telaIdentificacao").hidden = true;
+  document.getElementById("telaLoginAdmin").hidden = false;
+}
+
+function voltaIdentificacao() {
+  document.getElementById("telaLoginAdmin").hidden = true;
+  document.getElementById("telaIdentificacao").hidden = false;
+}
+
+async function entraAdmin() {
+  let senha = document.getElementById("senhaAdmin").value;
+
+  try {
+    let resposta = await fetch("/admin/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ senha: senha })
+    });
+
+    if (!resposta.ok) {
+      alert("Senha incorreta.");
+      return;
+    }
+
+    senhaAdminAtual = senha;
+    document.getElementById("senhaAdmin").value = "";
+    document.getElementById("telaLoginAdmin").hidden = true;
+    document.getElementById("telaAdmin").hidden = false;
+  } catch (error) {
+    alert("Não foi possível acessar o servidor.");
+  }
+}
+
+async function cadastraPublicacao() {
+  let categoria = document.getElementById("categoriaPublicacao").value;
+  let texto = document.getElementById("textoPublicacao").value.trim();
+
+  if (!texto) {
+    alert("Informe o texto da publicação.");
+    return;
+  }
+
+  try {
+    let resposta = await fetch("/admin/publicacoes", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-admin-password": senhaAdminAtual
+      },
+      body: JSON.stringify({ categoria: categoria, texto: texto })
+    });
+
+    let mensagem = document.getElementById("mensagemAdmin");
+    mensagem.textContent = await resposta.text();
+
+    if (resposta.ok) {
+      document.getElementById("textoPublicacao").value = "";
+    }
+  } catch (error) {
+    alert("Não foi possível cadastrar a publicação.");
+  }
+}
+
+function saiAdmin() {
+  senhaAdminAtual = "";
+  document.getElementById("telaAdmin").hidden = true;
+  document.getElementById("telaIdentificacao").hidden = false;
+}
+
 async function salva() {
   let identificador = document.getElementById("identificador").value;
   let categorias = [];
@@ -47,15 +119,30 @@ async function listaPublicacoes(categorias) {
 }
 
 async function carrega() {
-  let identificador = document.getElementById("identificador").value;
-  let resposta = await fetch("/estudante?identificador=" + encodeURIComponent(identificador));
-  let estudante = await resposta.json();
-  let categorias = estudante.categorias || [];
-  let opcoes = document.getElementsByName("categoria");
-
-  for (let i = 0; i < opcoes.length; i++) {
-    opcoes[i].checked = categorias.includes(opcoes[i].value);
+  let identificador = document.getElementById("identificador").value.trim();
+  if (!identificador) {
+    alert("Informe sua identificação.");
+    return;
   }
 
-  await listaPublicacoes(categorias);
+  try {
+    let resposta = await fetch("/estudante?identificador=" + encodeURIComponent(identificador));
+    if (!resposta.ok) {
+      throw new Error("Erro ao consultar estudante");
+    }
+
+    let estudante = await resposta.json();
+    let categorias = estudante.categorias || [];
+    let opcoes = document.getElementsByName("categoria");
+
+    for (let i = 0; i < opcoes.length; i++) {
+      opcoes[i].checked = categorias.includes(opcoes[i].value);
+    }
+
+    document.getElementById("telaIdentificacao").hidden = true;
+    document.getElementById("telaMural").hidden = false;
+    await listaPublicacoes(categorias);
+  } catch (error) {
+    alert("Não foi possível acessar o servidor. Verifique se o servidor e o MongoDB estão ativos.");
+  }
 }

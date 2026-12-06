@@ -43,6 +43,17 @@ ngrok http 3000
 
 Acesse o endereço HTTPS gerado pelo ngrok.
 
+### 5. Acessar como administrador
+
+Na tela inicial, selecione **Entrar como administrador** e informe a senha configurada em `backend/.env`. Se `ADMIN_PASSWORD` não estiver definido, a senha padrão é `admin123`.
+
+O administrador também pode cadastrar publicações pelo terminal:
+
+```bash
+cd backend
+node linhaComando.js moradia "Aluga-se apartamento próximo à universidade"
+```
+
 ## Tecnologias
 
 - Node.js
