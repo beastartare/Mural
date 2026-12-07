@@ -1,16 +1,7 @@
-if ("serviceWorker" in navigator) {
-    window.addEventListener("load", async () => {
-        try {
-            await navigator.serviceWorker.register("/service-worker.js");
-            console.log("Service Worker registrado!");
-        } catch (error) {
-            console.error("Erro ao registrar:", error);
-        }
-    });
-}
-
 let senhaAdminAtual = "";
 let categoriasEstudante = [];
+let identificadorAtual = "";
+let notificacoesAtivas = false;
 
 function abreLoginAdmin() {
     document.getElementById("telaIdentificacao").hidden = true;
@@ -124,14 +115,16 @@ async function salva() {
 
         categoriasEstudante = categorias;
         atualizaFiltro();
+
         document.getElementById("filtroCategoria").value = "todas";
+
         alert("Categorias salvas com sucesso!");
+
         await filtraPublicacoes();
 
     } catch (error) {
         alert("Não foi possível acessar o servidor.");
     }
-    
 }
 
 async function listaPublicacoes(categorias) {
@@ -160,22 +153,23 @@ async function listaPublicacoes(categorias) {
         }
 
         for (let publicacao of listagem) {
-          let item = document.createElement("p");
-          item.textContent = publicacao.categoria + ": " + publicacao.texto;
-          area.appendChild(item);
+            let item = document.createElement("p");
 
-          if (publicacao.dataHora) {
-              let data = document.createElement("small");
-              let dataHora = new Date(publicacao.dataHora);
+            item.textContent = publicacao.categoria + ": " + publicacao.texto;
+            area.appendChild(item);
 
-              data.textContent = "Publicado em: " +
-                  dataHora.toLocaleString("pt-BR", {
-                      timeZone: "America/Sao_Paulo"
-                  });
+            if (publicacao.dataHora) {
+                let data = document.createElement("small");
+                let dataHora = new Date(publicacao.dataHora);
 
-              area.appendChild(data);
-          }
-      }
+                data.textContent = "Publicado em: " +
+                    dataHora.toLocaleString("pt-BR", {
+                        timeZone: "America/Sao_Paulo"
+                    });
+
+                area.appendChild(data);
+            }
+        }
 
     } catch (error) {
         console.error(error);
@@ -214,12 +208,15 @@ async function carrega() {
         }
 
         let estudante = await resposta.json();
-        let categorias = estudante.categorias || [];
-        categoriasEstudante = categorias;
+
+        identificadorAtual = identificador;
+        categoriasEstudante = estudante.categorias || [];
+        notificacoesAtivas = estudante.notificacoes === true;
+
         let opcoes = document.getElementsByName("categoria");
 
         for (let i = 0; i < opcoes.length; i++) {
-            opcoes[i].checked = categorias.includes(opcoes[i].value);
+            opcoes[i].checked = categoriasEstudante.includes(opcoes[i].value);
         }
 
         atualizaFiltro();
@@ -228,9 +225,12 @@ async function carrega() {
         document.getElementById("telaIdentificacao").hidden = true;
         document.getElementById("telaMural").hidden = false;
 
-        await atualizaBotaoNotificacoes();
+        atualizaBotaoNotificacoes();
+
         await filtraPublicacoes();
+
     } catch (error) {
+        console.error(error);
         alert("Não foi possível acessar o servidor. Verifique se o servidor e o MongoDB estão ativos.");
     }
 }
@@ -249,20 +249,29 @@ function saiEstudante() {
     }
 
     categoriasEstudante = [];
+    identificadorAtual = "";
+    notificacoesAtivas = false;
 }
 
 function converteChave(base64String) {
     const padding = "=".repeat((4 - base64String.length % 4) % 4);
+
     const base64 = (base64String + padding)
         .replace(/-/g, "+")
         .replace(/_/g, "/");
 
     const rawData = window.atob(base64);
+
     return Uint8Array.from(rawData, c => c.charCodeAt(0));
 }
 
 async function ativaNotificacoes() {
     try {
+        if (!identificadorAtual) {
+            alert("Entre na sua conta primeiro.");
+            return;
+        }
+
         if (!("Notification" in window) || !("PushManager" in window)) {
             alert("Seu navegador não suporta notificações push.");
             return;
@@ -276,22 +285,23 @@ async function ativaNotificacoes() {
         }
 
         const registro = await navigator.serviceWorker.ready;
-        const resposta = await fetch("/push/public-key");
 
-        if (!resposta.ok) {
-            throw new Error("Não foi possível obter a chave pública.");
+        let subscription = await registro.pushManager.getSubscription();
+
+        if (!subscription) {
+            const resposta = await fetch("/push/public-key");
+
+            if (!resposta.ok) {
+                throw new Error("Não foi possível obter a chave pública.");
+            }
+
+            const dados = await resposta.json();
+
+            subscription = await registro.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: converteChave(dados.publicKey)
+            });
         }
-
-        const dados = await resposta.json();
-
-        const subscription = await registro.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: converteChave(dados.publicKey)
-        });
-
-        const identificador = document
-            .getElementById("identificador")
-            .value.trim();
 
         const respostaCadastro = await fetch("/push/subscribe", {
             method: "POST",
@@ -299,8 +309,8 @@ async function ativaNotificacoes() {
                 "Content-Type": "application/json"
             },
             body: JSON.stringify({
-                identificador,
-                subscription
+                identificador: identificadorAtual,
+                subscription: subscription
             })
         });
 
@@ -308,22 +318,90 @@ async function ativaNotificacoes() {
             throw new Error("Não foi possível registrar a inscrição.");
         }
 
+        notificacoesAtivas = true;
+
         alert("Notificações ativadas com sucesso!");
-        await atualizaBotaoNotificacoes();
+
+        atualizaBotaoNotificacoes();
+
     } catch (error) {
         console.error(error);
         alert("Não foi possível ativar as notificações.");
     }
 }
 
+function atualizaBotaoNotificacoes() {
+    let botao = document.getElementById("botaoNotificacoes");
+
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+        botao.hidden = true;
+        return;
+    }
+
+    botao.hidden = false;
+
+    if (notificacoesAtivas) {
+        botao.textContent = "Desativar notificações";
+    } else {
+        botao.textContent = "Ativar notificações";
+    }
+}
+
+async function alternarNotificacoes() {
+    if (!identificadorAtual) {
+        alert("Entre na sua conta primeiro.");
+        return;
+    }
+
+    if (notificacoesAtivas) {
+        try {
+            const resposta = await fetch("/push/unsubscribe", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    identificador: identificadorAtual
+                })
+            });
+
+            if (!resposta.ok) {
+                throw new Error("Não foi possível desativar as notificações no servidor.");
+            }
+
+            const registro = await navigator.serviceWorker.ready;
+            const inscricao = await registro.pushManager.getSubscription();
+
+            if (inscricao) {
+                await inscricao.unsubscribe();
+            }
+
+            notificacoesAtivas = false;
+
+            alert("Notificações desativadas!");
+
+            atualizaBotaoNotificacoes();
+
+        } catch (error) {
+            console.error(error);
+            alert("Não foi possível desativar as notificações.");
+        }
+
+    } else {
+        await ativaNotificacoes();
+    }
+}
+
 function atualizaFiltro() {
     let filtro = document.getElementById("filtroCategoria");
     let selecionada = filtro.value;
+
     filtro.innerHTML = "";
 
     let todas = document.createElement("option");
     todas.value = "todas";
     todas.textContent = "Todas as categorias";
+
     filtro.appendChild(todas);
 
     for (let categoria of categoriasEstudante) {
@@ -354,37 +432,4 @@ function nomeCategoria(categoria) {
     };
 
     return nomes[categoria] || categoria;
-}
-
-async function atualizaBotaoNotificacoes() {
-    let botao = document.getElementById("botaoNotificacoes");
-
-    if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
-        botao.hidden = true;
-        return;
-    }
-
-    let registro = await navigator.serviceWorker.ready;
-    let inscricao = await registro.pushManager.getSubscription();
-
-    if (inscricao) {
-        botao.textContent = "Desativar notificações";
-    } else {
-        botao.textContent = "Ativar notificações";
-    }
-}
-
-async function alternarNotificacoes() {
-    let registro = await navigator.serviceWorker.ready;
-    let inscricao = await registro.pushManager.getSubscription();
-
-    if (inscricao) {
-        await inscricao.unsubscribe();
-
-        alert("Notificações desativadas!");
-    } else {
-        await ativaNotificacoes();
-    }
-
-    await atualizaBotaoNotificacoes();
 }
