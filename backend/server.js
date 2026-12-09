@@ -57,9 +57,10 @@ app.get("/push/public-key", (req, res) => {
   });
 });
 
+// rota que ativa notificações do usuario
 app.post("/push/subscribe", async (req, res) => {
   try {
-    const { identificador, subscription } = req.body;
+    const { identificador, subscription } = req.body; // id e infos para ativar not para o navegador
 
     if (!identificador || !subscription || !subscription.endpoint) {
       return res.status(400).send("Dados inválidos");
@@ -71,6 +72,7 @@ app.post("/push/subscribe", async (req, res) => {
       return res.status(404).send("Estudante não encontrado");
     }
 
+    // busca no banco se já existe a inscrição, se sim atualiza, se não cria
     await pushSubscriptions.updateOne(
       { "subscription.endpoint": subscription.endpoint },
       {

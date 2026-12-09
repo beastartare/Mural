@@ -262,107 +262,52 @@ function saiEstudante() {
   identificadorAtual = "";
 }
 
-async function registraInscricaoPush() {
-  try {
-    const registro = await navigator.serviceWorker.ready;
-    let subscription = await registro.pushManager.getSubscription();
-
-    if (!subscription) {
-      const resposta = await fetch("/push/public-key");
-
-      if (!resposta.ok) {
-        throw new Error("Não foi possível obter a chave pública.");
-      }
-
-      const dados = await resposta.json();
-
-      subscription = await registro.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: converteChave(dados.publicKey),
-      });
-    }
-
-    const respostaCadastro = await fetch("/push/subscribe", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        identificador: identificadorAtual,
-        subscription: subscription,
-      }),
-    });
-
-    if (!respostaCadastro.ok) {
-      throw new Error("Não foi possível registrar a inscrição.");
-    }
-
-    console.log("Notificações ativadas com sucesso!");
-  } catch (error) {
-    console.error("Erro ao ativar notificações:", error);
-  }
-}
-
+// converte a chave publica vapid do back (url safe) para binario do navegador
 function converteChave(base64String) {
-  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
-  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+    // converte para base64 primeiro
+    const padding = "=".repeat((4 - base64String.length % 4) % 4); // completa para multiplo de 4
+    const base64 = (base64String + padding) // completa
+        .replace(/-/g, "+") // muda global - para +
+        .replace(/_/g, "/"); // muda global _ para /
 
-  const rawData = window.atob(base64);
-  return Uint8Array.from(rawData, (c) => c.charCodeAt(0));
+    const rawData = window.atob(base64); // decodifica para o navegador
+    return Uint8Array.from(rawData, c => c.charCodeAt(0)); // retorna array de bytes de cada caracter
 }
 
-async function ativaNotificacoes() {
-  try {
-    if (!("Notification" in window) || !("PushManager" in window)) {
-      alert("Seu navegador não suporta notificações push.");
-      return;
-    }
-
-    const permissao = await Notification.requestPermission();
-
-    if (permissao !== "granted") {
-      alert("Permissão para notificações não concedida.");
-      return;
-    }
-
+// registra o dispositivo para receber not push
+async function registraInscricaoPush() {
     const registro = await navigator.serviceWorker.ready;
-    let subscription = await registro.pushManager.getSubscription();
+    let subscription = await registro.pushManager.getSubscription(); // verifica se navegador ja possui inscricao
 
     if (!subscription) {
-      const resposta = await fetch("/push/public-key");
+        const resposta = await fetch("/push/public-key"); // public key identifica servidor para o serviço
 
-      if (!resposta.ok) {
-        throw new Error("Não foi possível obter a chave pública.");
-      }
+        if (!resposta.ok) {
+            throw new Error("Não foi possível obter a chave pública.");
+        }
 
-      const dados = await resposta.json();
+        const dados = await resposta.json();
 
-      subscription = await registro.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: converteChave(dados.publicKey),
-      });
+        // inscrição para o navegador receber not
+        subscription = await registro.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: converteChave(dados.publicKey)
+        }); // retorna objeto com endpoint e keys criptograficas
     }
 
-    const respostaCadastro = await fetch("/push/subscribe", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        identificador: identificadorAtual,
-        subscription: subscription,
-      }),
+    // registra a not no backend
+    const resposta = await fetch("/push/subscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            identificador: identificadorAtual,
+            subscription: subscription
+        })
     });
 
-    if (!respostaCadastro.ok) {
-      throw new Error("Não foi possível registrar a inscrição.");
+    if (!resposta.ok) {
+        throw new Error("Erro ao registrar inscrição.");
     }
-
-    alert("Notificações ativadas com sucesso!");
-  } catch (error) {
-    console.error(error);
-    alert("Não foi possível ativar as notificações.");
-  }
 }
 
 function atualizaFiltro() {

@@ -10,6 +10,7 @@ const FILES_TO_CACHE = [
     "/icons/icon-512.png"
 ];
 
+// ocorre quando acontece uma nova instalação do service-worker, preparando arquivos p uso
 self.addEventListener("install", (event) => {
     event.waitUntil(
         caches.open(CACHE_NAME).then((cache) => {
@@ -20,6 +21,7 @@ self.addEventListener("install", (event) => {
     self.skipWaiting();
 });
 
+// versão ativa, depois que instala
 self.addEventListener("activate", (event) => {
     event.waitUntil(
         caches.keys().then((keys) => {
@@ -34,6 +36,7 @@ self.addEventListener("activate", (event) => {
     self.clients.claim();
 });
 
+// pagina controlada solicita algo
 self.addEventListener("fetch", (event) => {
     if (event.request.method !== "GET") return;
 
@@ -44,6 +47,7 @@ self.addEventListener("fetch", (event) => {
     );
 });
 
+// navegador recebe msg push
 self.addEventListener("push", (event) => {
     const dados = event.data.json();
 
@@ -64,6 +68,7 @@ self.addEventListener("push", (event) => {
     );
 });
 
+// usuario clica em uma not recebida
 self.addEventListener("notificationclick", (event) => {
     event.notification.close();
 
