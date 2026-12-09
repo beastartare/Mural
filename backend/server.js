@@ -134,10 +134,6 @@ app.get("/estudante", async function (req, res) {
   try {
     let identificador = req.query.identificador;
 
-<<<<<<< HEAD
-    if (!identificador) {
-      return res.status(400).send("Identificação não informada.");
-=======
         if (!identificador) {
             return res.status(400).send("Identificação não informada.");
         }
@@ -164,7 +160,6 @@ app.get("/estudante", async function (req, res) {
     } catch (error) {
         console.error("Erro ao buscar estudante:", error);
         res.status(500).send("Erro ao consultar estudante.");
->>>>>>> origin/docs/comentarios-atualiza-filtro
     }
 
     await estudantes.updateOne(
@@ -191,13 +186,8 @@ app.get("/estudante", async function (req, res) {
 
 app.get("/publicacoes", async function (req, res) {
   let categorias = (req.query.categorias || "").split(",");
-<<<<<<< HEAD
-  let a = await db
-    .collection("publicacoes")
-=======
   // Procura no banco publicacoes com aquelas categorias ($in) e manda lista para script
   let a = await db.collection("publicacoes")
->>>>>>> origin/docs/comentarios-atualiza-filtro
     .find({ categoria: { $in: categorias } }, { projection: { _id: 0 } })
     .toArray();
   res.send(a);
