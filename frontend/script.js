@@ -141,7 +141,9 @@ async function salva() {
         }
 
         categoriasEstudante = categorias;
+        // Refaz as escolhas disponíveis no menu com as categorias recém-salvas.
         atualizaFiltro();
+        // Entre essas escolhas, deixa "Todas as categorias" selecionada.
         document.getElementById("filtroCategoria").value = "todas";
         alert("Categorias salvas com sucesso!");
         await filtraPublicacoes();
@@ -494,17 +496,21 @@ async function ativaNotificacoes() {
 }
 
 function atualizaFiltro() {
-  let filtro = document.getElementById("filtroCategoria");
-  let selecionada = filtro.value;
-  filtro.innerHTML = "";
+    let filtro = document.getElementById("filtroCategoria");
+    // Guarda a escolha atual antes de refazer o menu.
+    let selecionada = filtro.value;
+    filtro.innerHTML = "";
 
-  let todas = document.createElement("option");
-  todas.value = "todas";
-  todas.textContent = "Todas as categorias";
-  filtro.appendChild(todas);
+    // Cria a opção para ver todas as categorias do estudante.
+    let todas = document.createElement("option");
+    todas.value = "todas";
+    todas.textContent = "Todas as categorias";
+    filtro.appendChild(todas);
 
-  for (let categoria of categoriasEstudante) {
-    let opcao = document.createElement("option");
+    // Adiciona ao menu uma opção para cada categoria salva.
+    // (Ou seja, colocar como escolha no menu)
+    for (let categoria of categoriasEstudante) {
+        let opcao = document.createElement("option");
 
     opcao.value = categoria;
     opcao.textContent = nomeCategoria(categoria);
@@ -512,11 +518,12 @@ function atualizaFiltro() {
     filtro.appendChild(opcao);
   }
 
-  if (categoriasEstudante.includes(selecionada)) {
-    filtro.value = selecionada;
-  } else {
-    filtro.value = "todas";
-  }
+    // Mantém a escolha anterior se ela ainda existe; senão, seleciona "Todas".
+    if (categoriasEstudante.includes(selecionada)) {
+        filtro.value = selecionada;
+    } else {
+        filtro.value = "todas";
+    }
 }
 
 function nomeCategoria(categoria) {
