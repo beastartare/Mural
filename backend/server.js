@@ -130,6 +130,7 @@ app.get("/estudante", async function (req, res) {
             return res.status(400).send("Identificação não informada.");
         }
 
+        // update garante a existencia ou cria. Mas nao devolve dados.
         await estudantes.updateOne(
             { identificador: identificador },
             {
@@ -141,6 +142,7 @@ app.get("/estudante", async function (req, res) {
             { upsert: true }
         );
 
+        // find onde busca os dados que podem ser enviados.
         let estudante = await estudantes.findOne({
             identificador: identificador
         });
@@ -156,6 +158,7 @@ app.get("/estudante", async function (req, res) {
 
 app.get("/publicacoes", async function (req, res) {
   let categorias = (req.query.categorias || "").split(",");
+  // Procura no banco publicacoes com aquelas categorias ($in) e manda lista para script
   let a = await db.collection("publicacoes")
     .find({ categoria: { $in: categorias } }, { projection: { _id: 0 } })
     .toArray();

@@ -113,7 +113,9 @@ async function salva() {
         }
 
         categoriasEstudante = categorias;
+        // Refaz as escolhas disponíveis no menu com as categorias recém-salvas.
         atualizaFiltro();
+        // Entre essas escolhas, deixa "Todas as categorias" selecionada.
         document.getElementById("filtroCategoria").value = "todas";
         alert("Categorias salvas com sucesso!");
         await filtraPublicacoes();
@@ -362,14 +364,18 @@ async function ativaNotificacoes() {
 
 function atualizaFiltro() {
     let filtro = document.getElementById("filtroCategoria");
+    // Guarda a escolha atual antes de refazer o menu.
     let selecionada = filtro.value;
     filtro.innerHTML = "";
 
+    // Cria a opção para ver todas as categorias do estudante.
     let todas = document.createElement("option");
     todas.value = "todas";
     todas.textContent = "Todas as categorias";
     filtro.appendChild(todas);
 
+    // Adiciona ao menu uma opção para cada categoria salva.
+    // (Ou seja, colocar como escolha no menu)
     for (let categoria of categoriasEstudante) {
         let opcao = document.createElement("option");
 
@@ -379,6 +385,7 @@ function atualizaFiltro() {
         filtro.appendChild(opcao);
     }
 
+    // Mantém a escolha anterior se ela ainda existe; senão, seleciona "Todas".
     if (categoriasEstudante.includes(selecionada)) {
         filtro.value = selecionada;
     } else {
