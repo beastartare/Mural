@@ -1,16 +1,6 @@
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", async () => {
-    try {
-      await navigator.serviceWorker.register("/service-worker.js");
-      console.log("Service Worker registrado!");
-    } catch (error) {
-      console.error("Erro ao registrar:", error);
-    }
-  });
-}
-
-let senhaAdminAtual = ""; //variavel para armazenar a senha do administrador
-let categoriasEstudante = []; //variavel para armazenar as categorias selecionadas pelo estudante
+let senhaAdminAtual = ""; // variável para armazenar a senha do administrador
+let categoriasEstudante = []; // variável para armazenar as categorias selecionadas pelo estudante
+let identificadorAtual = ""; // variável para armazenar o identificador do estudante
 
 function abreLoginAdmin() {
   document.getElementById("telaIdentificacao").hidden = true; //oculta a tela de identificação do estudante
@@ -128,23 +118,86 @@ async function salva() {
       return;
     }
 
-    categoriasEstudante = categorias;
-    atualizaFiltro();
-    document.getElementById("filtroCategoria").value = "todas";
-    alert("Categorias salvas com sucesso!");
-    await filtraPublicacoes();
-  } catch (error) {
-    alert("Não foi possível acessar o servidor.");
-  }
+    if (!identificador) {
+        alert("Informe sua identificação.");
+        return;
+    }
+
+    try {
+        let resposta = await fetch("/atualiza", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                identificador: identificador,
+                categorias: categorias
+            })
+        });
+
+        if (!resposta.ok) {
+            alert("Não foi possível salvar as categorias.");
+            return;
+        }
+
+        categoriasEstudante = categorias;
+        atualizaFiltro();
+        document.getElementById("filtroCategoria").value = "todas";
+        alert("Categorias salvas com sucesso!");
+        await filtraPublicacoes();
+
+    } catch (error) {
+        alert("Não foi possível acessar o servidor.");
+    }
 }
 
 async function listaPublicacoes(categorias) {
   let area = document.getElementById("publicacoes");
 
-  try {
-    if (categorias.length === 0) {
-      area.textContent = "Nenhuma categoria selecionada.";
-      return;
+    try {
+        if (categorias.length === 0) {
+            area.textContent = "Nenhuma categoria selecionada.";
+            return;
+        }
+
+        let resposta = await fetch(
+            "/publicacoes?categorias=" + categorias.join(",")
+        );
+
+        if (!resposta.ok) {
+            throw new Error("Erro ao buscar publicações.");
+        }
+
+        let listagem = await resposta.json();
+        area.innerHTML = "";
+
+        if (listagem.length === 0) {
+            area.textContent = "Nenhuma publicação encontrada.";
+            return;
+        }
+
+        for (let publicacao of listagem) {
+            let item = document.createElement("p");
+
+            item.textContent = publicacao.categoria + ": " + publicacao.texto;
+            area.appendChild(item);
+
+            if (publicacao.dataHora) {
+                let data = document.createElement("small");
+                let dataHora = new Date(publicacao.dataHora);
+
+                data.textContent = "Publicado em: " +
+                    dataHora.toLocaleString("pt-BR", {
+                        timeZone: "America/Sao_Paulo"
+                    });
+
+                area.appendChild(data);
+            }
+        }
+
+    } catch (error) {
+        console.error(error);
+        area.textContent = "Não foi possível carregar as publicações.";
     }
 
     let resposta = await fetch(
@@ -217,13 +270,45 @@ async function carrega() {
       throw new Error("Erro ao consultar estudante.");
     }
 
-    let estudante = await resposta.json();
-    let categorias = estudante.categorias || [];
-    categoriasEstudante = categorias;
-    let opcoes = document.getElementsByName("categoria");
+    try {
+        let permissao = "default";
+        if ("Notification" in window && "PushManager" in window) {
+            permissao = await Notification.requestPermission();
+        }
 
-    for (let i = 0; i < opcoes.length; i++) {
-      opcoes[i].checked = categorias.includes(opcoes[i].value);
+        let resposta = await fetch(
+            "/estudante?identificador=" + encodeURIComponent(identificador)
+        );
+
+        if (!resposta.ok) {
+            throw new Error("Erro ao consultar estudante.");
+        }
+
+        let estudante = await resposta.json();
+
+        identificadorAtual = identificador;
+        categoriasEstudante = estudante.categorias || [];
+
+        let opcoes = document.getElementsByName("categoria");
+
+        for (let i = 0; i < opcoes.length; i++) {
+            opcoes[i].checked = categoriasEstudante.includes(opcoes[i].value);
+        }
+
+        atualizaFiltro();
+
+        document.getElementById("filtroCategoria").value = "todas";
+        document.getElementById("telaIdentificacao").hidden = true;
+        document.getElementById("telaMural").hidden = false;
+
+        if (permissao === "granted") {
+            await registraInscricaoPush();
+        }
+
+        await filtraPublicacoes();
+    } catch (error) {
+        console.error(error);
+        alert("Não foi possível acessar o servidor. Verifique se o servidor e o MongoDB estão ativos.");
     }
 
     atualizaFiltro();
@@ -254,7 +339,50 @@ function saiEstudante() {
     opcao.checked = false;
   }
 
-  categoriasEstudante = [];
+    categoriasEstudante = [];
+    identificadorAtual = "";
+}
+
+async function registraInscricaoPush() {
+    try {
+        const registro = await navigator.serviceWorker.ready;
+        let subscription = await registro.pushManager.getSubscription();
+
+        if (!subscription) {
+            const resposta = await fetch("/push/public-key");
+
+            if (!resposta.ok) {
+                throw new Error("Não foi possível obter a chave pública.");
+            }
+
+            const dados = await resposta.json();
+
+            subscription = await registro.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: converteChave(dados.publicKey)
+            });
+        }
+
+        const respostaCadastro = await fetch("/push/subscribe", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                identificador: identificadorAtual,
+                subscription: subscription
+            })
+        });
+
+        if (!respostaCadastro.ok) {
+            throw new Error("Não foi possível registrar a inscrição.");
+        }
+
+        console.log("Notificações ativadas com sucesso!");
+
+    } catch (error) {
+        console.error("Erro ao ativar notificações:", error);
+    }
 }
 
 function converteChave(base64String) {
@@ -266,10 +394,57 @@ function converteChave(base64String) {
 }
 
 async function ativaNotificacoes() {
-  try {
-    if (!("Notification" in window) || !("PushManager" in window)) {
-      alert("Seu navegador não suporta notificações push.");
-      return;
+    try {
+        if (!("Notification" in window) || !("PushManager" in window)) {
+            alert("Seu navegador não suporta notificações push.");
+            return;
+        }
+
+        const permissao = await Notification.requestPermission();
+
+        if (permissao !== "granted") {
+            alert("Permissão para notificações não concedida.");
+            return;
+        }
+
+        const registro = await navigator.serviceWorker.ready;
+        let subscription = await registro.pushManager.getSubscription();
+
+        if (!subscription) {
+            const resposta = await fetch("/push/public-key");
+
+            if (!resposta.ok) {
+                throw new Error("Não foi possível obter a chave pública.");
+            }
+
+            const dados = await resposta.json();
+
+            subscription = await registro.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: converteChave(dados.publicKey)
+            });
+        }
+
+        const respostaCadastro = await fetch("/push/subscribe", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                identificador: identificadorAtual,
+                subscription: subscription
+            })
+        });
+
+        if (!respostaCadastro.ok) {
+            throw new Error("Não foi possível registrar a inscrição.");
+        }
+
+        alert("Notificações ativadas com sucesso!");
+
+    } catch (error) {
+        console.error(error);
+        alert("Não foi possível ativar as notificações.");
     }
 
     const permissao = await Notification.requestPermission();
@@ -355,38 +530,5 @@ function nomeCategoria(categoria) {
     outros: "Outros",
   };
 
-  return nomes[categoria] || categoria;
-}
-
-async function atualizaBotaoNotificacoes() {
-  let botao = document.getElementById("botaoNotificacoes");
-
-  if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
-    botao.hidden = true;
-    return;
-  }
-
-  let registro = await navigator.serviceWorker.ready;
-  let inscricao = await registro.pushManager.getSubscription();
-
-  if (inscricao) {
-    botao.textContent = "Desativar notificações";
-  } else {
-    botao.textContent = "Ativar notificações";
-  }
-}
-
-async function alternarNotificacoes() {
-  let registro = await navigator.serviceWorker.ready;
-  let inscricao = await registro.pushManager.getSubscription();
-
-  if (inscricao) {
-    await inscricao.unsubscribe();
-
-    alert("Notificações desativadas!");
-  } else {
-    await ativaNotificacoes();
-  }
-
-  await atualizaBotaoNotificacoes();
+    return nomes[categoria] || categoria;
 }

@@ -58,44 +58,106 @@ app.get("/push/public-key", (req, res) => {
 });
 
 app.post("/push/subscribe", async (req, res) => {
-  const { identificador, subscription } = req.body;
+  try {
+    const { identificador, subscription } = req.body;
 
-  if (!identificador || !subscription || !subscription.endpoint) {
-    return res.status(400).send("Dados inválidos");
-  }
+    if (!identificador || !subscription || !subscription.endpoint) {
+      return res.status(400).send("Dados inválidos");
+    }
 
-  await pushSubscriptions.updateOne(
-    { "subscription.endpoint": subscription.endpoint },
-    {
-      $set: {
-        identificador,
-        subscription,
+    const estudante = await estudantes.findOne({ identificador });
+
+    if (!estudante) {
+      return res.status(404).send("Estudante não encontrado");
+    }
+
+    await pushSubscriptions.updateOne(
+      { "subscription.endpoint": subscription.endpoint },
+      {
+        $set: {
+          identificador,
+          subscription,
+        },
       },
-    },
-    { upsert: true },
-  );
+      { upsert: true },
+    );
 
-  res.send("Notificações ativadas!");
+    await estudantes.updateOne(
+      { identificador },
+      {
+        $set: {
+          notificacoes: true,
+        },
+      },
+    );
+
+    res.send("Notificações ativadas!");
+  } catch (error) {
+    console.error("Erro ao ativar notificações:", error);
+    res.status(500).send("Erro ao ativar notificações");
+  }
 });
 
 app.post("/atualiza", async function (req, res) {
-  let { identificador, categorias } = req.body;
-  let registro = {};
-  registro.identificador = identificador;
-  registro.categorias = categorias;
+  try {
+    let { identificador, categorias } = req.body;
 
-  await estudantes.updateOne(
-    { identificador: identificador },
-    { $set: registro },
-    { upsert: true },
-  );
-  res.send("ok");
+    if (!identificador || !Array.isArray(categorias)) {
+      return res.status(400).send("Dados inválidos");
+    }
+
+    let registro = {};
+    registro.identificador = identificador;
+    registro.categorias = categorias;
+
+    await estudantes.updateOne(
+      { identificador: identificador },
+      {
+        $set: {
+          categorias: categorias,
+        },
+        $setOnInsert: {
+          notificacoes: false,
+        },
+      },
+      { upsert: true },
+    );
+
+    res.send("ok");
+  } catch (error) {
+    console.error("Erro ao atualizar estudante:", error);
+    res.status(500).send("Erro ao atualizar estudante");
+  }
 });
 
 app.get("/estudante", async function (req, res) {
-  let identificador = req.query.identificador;
-  let a = await estudantes.findOne({ identificador: identificador });
-  res.send(a || {});
+  try {
+    let identificador = req.query.identificador;
+
+    if (!identificador) {
+      return res.status(400).send("Identificação não informada.");
+    }
+
+    await estudantes.updateOne(
+      { identificador: identificador },
+      {
+        $setOnInsert: {
+          identificador: identificador,
+          categorias: [],
+        },
+      },
+      { upsert: true },
+    );
+
+    let estudante = await estudantes.findOne({
+      identificador: identificador,
+    });
+
+    res.send(estudante);
+  } catch (error) {
+    console.error("Erro ao buscar estudante:", error);
+    res.status(500).send("Erro ao consultar estudante.");
+  }
 });
 
 app.get("/publicacoes", async function (req, res) {
